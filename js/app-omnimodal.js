@@ -2651,8 +2651,16 @@ form?.addEventListener('submit', (e) => {
                     && allPendBefore.every(p => p.remainingInstallments <= 1)
                     && netDebtPayment <= round2(checkedQuotasSum + 1);
 
+                const unassignedRule = window.LumenCalc?.resolveCardUnassignedPaymentRule
+                    ? window.LumenCalc.resolveCardUnassignedPaymentRule(toAccObj)
+                    : (toAccObj?.unassignedPaymentRule === 'single_first' ? 'single_first' : 'fifo');
                 const sortPendPriority = (arr) => [...arr].sort((a, b) => {
                     if (Boolean(a.isBridgeCredit) !== Boolean(b.isBridgeCredit)) return a.isBridgeCredit ? 1 : -1;
+                    if (unassignedRule === 'single_first') {
+                        const aSingle = (a.installments || 1) <= 1 ? 0 : 1;
+                        const bSingle = (b.installments || 1) <= 1 ? 0 : 1;
+                        if (aSingle !== bSingle) return aSingle - bSingle;
+                    }
                     const aDue = a.isDueInActiveCycle !== false ? 0 : 1;
                     const bDue = b.isDueInActiveCycle !== false ? 0 : 1;
                     if (aDue !== bDue) return aDue - bDue;
@@ -6776,6 +6784,11 @@ window.renderUpcoming7DaysWidget = (viewMonthId) => {
                 confirmPendingTx(refId, ev);
             }
         });
+    }
+
+    if (!isDashboardEditMode && typeof isDashboardWidgetEnabled === 'function' && !isDashboardWidgetEnabled('upcoming-7d')) {
+        widget.classList.add('hidden');
+        return;
     }
 
     const currMonthId = getMonthId(currentDate);
